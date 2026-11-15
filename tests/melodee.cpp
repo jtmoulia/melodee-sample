@@ -1517,6 +1517,12 @@ void helpers() {
     CHECK(chord_notes(project, track, 1, keys) == 4 && keys[0] == pad_note(project, track, 1).key && keys[0] == 42 && keys[3] == 52);
     CHECK(chord_name(project, track, 1) == "F#m7");
     track.transpose = 0;
+    { // An instrument pad's sounding key from a packed pad hit: 60 by the pad's pitch and the hit's semitones.
+        CHECK(struck_key(pad_note(36 + 8, 0), 0, 8) == 60 && struck_key(pad_note(36 + 8, -5), 2, 8) == 57);
+        CHECK(struck_key(pad_note(36 + 8, 3, 50), -4, 8) == 59); // a cutoff above changes nothing
+        CHECK(struck_key(pad_note(36 + 9, 0), 0, 8) < 0 && struck_key(-1, 0, 8) < 0 && struck_key(0, 0, 8) < 0);
+        CHECK(struck_key(pad_note(36 + 8, 60), 12, 8) == 127 && struck_key(pad_note(36 + 8, -70), 0, 8) == 0);
+    }
     { // Any keys held together, named (stage-preset B): the shape over a root, the bass after a slash when it is not the root.
         const int dm7[] {38, 41, 45, 48}, c[] {48, 52, 55}, c_e[] {52, 55, 60}, one[] {60}, odd[] {60, 61}, gsus4[] {43, 48, 50};
         CHECK(name_chord(dm7, 4) == "Dm7" && name_chord(c, 3) == "C" && name_chord(c_e, 3) == "C/E");

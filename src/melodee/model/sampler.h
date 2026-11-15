@@ -268,6 +268,13 @@ constexpr int pad_note(int key, int semitones) { return semitones ? key | (int(u
 // Roadmap P3: the same with 16 Levels' cutoff (0..100) above them, as the sampler's note_on takes it from a pattern
 // (a cutoff + 1 in bits 16-23; -1 none). Note offs need only the key and semitones.
 constexpr int pad_note(int key, int semitones, int cutoff) { return pad_note(key, semitones) | (cutoff >= 0 ? (cutoff + 1) << 16 : 0); }
+// An instrument pad's sounding key from a packed pad hit: 60 moved by the pad's pitch and the hit's semitones, as
+// follow_zone() hears it (shell/context.cpp); -1 for no hit or another pad's (a zeroed snapshot reads as none, as a
+// kit note starts at sampler_first_note).
+inline int struck_key(int packed, int pitch, unsigned kit) {
+    if (packed < 0 || unsigned((packed & 0xff) - int(sampler_first_note)) != kit) return -1;
+    return std::clamp(60 + pitch + int(int8_t(uint8_t(packed >> 8))), 0, 127);
+}
 
 // The pad's label as the boards print it: A01 .. D16.
 inline void pad_label(unsigned pad, char out[4]) {

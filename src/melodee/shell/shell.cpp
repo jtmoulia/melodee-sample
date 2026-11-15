@@ -689,6 +689,7 @@ void Shell::snapshot(Snapshot& out, uint32_t now) {
         out.usb_state = input_ ? uint8_t(input_->usb_state()) : 0;
     }
     for (unsigned n = 0; n < 16; ++n) out.held_keys[n] = context_.pad_keys[n][0];
+    for (unsigned n = 0; n < 16; ++n) for (unsigned m = 0; m < notes_per_step; ++m) out.held_pad_keys[n][m] = int16_t(context_.pad_keys[n][m]);
     out.project_path = context_.project_path; out.project_folder = context_.project_folder; out.dirty = context_.dirty;
     if (store_ && (ui_.page == PageId::Project || ui_.exit_open)) store_->view(out.projects);
     if (context_.plugins && ui_.page == PageId::Plugins) out.plugins = context_.plugins->view();

@@ -1326,6 +1326,12 @@ const Preview previews[] {
          on_stage(s, 3, 0, 0); s.playing = true; choir_pad(s, 8);
          s.ui.turning = 0; s.ui.turned_at = s.now;
      }},
+    {"zonesheld", [](Shell&, Snapshot& s) { // ZONES with two keys held on the instrument pad: every held key's zone and key lit
+         on_stage(s, 3, 0, 0); s.playing = true; choir_pad(s, 8);
+         s.project.tracks[3].last_pad = 8;
+         s.held_pad_keys[2][0] = int16_t(pad_note(36 + 8, -5)); s.held_pad_keys[11][0] = int16_t(pad_note(36 + 8, 7));
+         s.held_keys[2] = s.held_pad_keys[2][0]; s.held_keys[11] = s.held_pad_keys[11][0];
+     }},
     {"zonestrimmed", [](Shell&, Snapshot& s) { // ZONES: the zone in hand tuned 12 cents up and 1.5 dB down (round 3 "instrument C")
          on_stage(s, 3, 0, 0); s.playing = true; choir_pad(s, 8);
          auto& t = s.project.tracks[3];

@@ -2,7 +2,8 @@
 // Copyright (C) 2026 Kerem Kilic (Ellic Studio)
 // Stage on a kit pad holding a multisampled instrument (an SFZ, EXS, MPC keygroup, SF2 preset; round 3
 // "instrument C"). ZONES (Trim's place) draws the whole map: a tile a zone, its keys across and its velocities up,
-// over a keyboard of its range, the zone in hand outlined and named under it. AMP ENV, FILT ENV, TUNE, FILTER and
+// over a keyboard of its range, the zone in hand outlined and named under it, every key held lighting its zone and
+// key too. AMP ENV, FILT ENV, TUNE, FILTER and
 // KIT FILT keep a strip of the same keys on top, as a sample's pages keep the whole file over the page, and draw
 // their own picture under it. The other kit pages draw the map. A file still being read is an outline, a silent
 // one amber; what it asked for and is not played is named under the map.
@@ -76,9 +77,31 @@ PartState state_of(const LoadedSample& m, const ZoneShape& z) {
     return z.part < m.part_state.size() ? m.part_state[z.part] : PartState::Landed;
 }
 
-// The zones as tiles over the row in y..y+h, velocity up: read ones in the colour (`lit` full), files being read as
-// outlines, silent ones amber; `ring` outlines `lit` in the text colour (the zone in hand). Root dots where they fit.
-void zone_tiles(Paint& p, const LoadedSample& m, const KeyRow& k, float y, float h, juce::Colour c, int lit, bool ring, bool roots, float alpha) {
+// The instrument keys sounding now on the pad in view, and their zones: every pad held on it, at its pitch (16 Levels
+// spreads one pad over the pads, chords stack it). Returns how many keys.
+unsigned struck_now(const Snapshot& s, std::array<int, 16 * notes_per_step>& keys, std::vector<int>& zones) {
+    const auto& t = s.track();
+    const auto& pad = t.pads[t.last_pad % sampler_pads];
+    unsigned n = 0;
+    for (const auto& held : s.held_pad_keys)
+        for (int16_t packed : held) {
+            int key = struck_key(packed, pad.pitch, t.last_pad % sampler_pads);
+            if (key < 0) continue;
+            keys[n++] = key;
+            int zone = zone_at(s.sample.shapes, key, 100);
+            if (zone >= 0 && std::find(zones.begin(), zones.end(), zone) == zones.end()) zones.push_back(zone);
+        }
+    return n;
+}
+
+// The zones as tiles over the row in y..y+h, velocity up: read ones in the colour (`struck` full, else `lit` while
+// nothing sounds), files being read as outlines, silent ones amber; `ring` outlines `lit` in the text colour (the
+// zone in hand). Root dots where they fit.
+void zone_tiles(Paint& p, const LoadedSample& m, const KeyRow& k, float y, float h, juce::Colour c, int lit, const std::vector<int>& struck, bool ring, bool roots, float alpha) {
+    auto hot = [&](size_t n) {
+        for (int z : struck) if (z == int(n)) return true;
+        return struck.empty() && int(n) == lit;
+    };
     auto box = [&](const ZoneShape& z, float& x0, float& y0, float& w, float& hh) {
         int lo = std::max<int>(z.low_key, k.lo), hi = std::min<int>(z.high_key, k.hi);
         if (lo > hi) return false;
@@ -95,10 +118,10 @@ void zone_tiles(Paint& p, const LoadedSample& m, const KeyRow& k, float y, float
         switch (state_of(m, z)) {
         case PartState::Waiting: p.ring(x0, y0, w, hh, colour::dim, r, 1); break;
         case PartState::Failed: p.fill(x0, y0, w, hh, colour::amber.withAlpha(0.16f), r); p.ring(x0, y0, w, hh, colour::amber, r, 1); break;
-        case PartState::Landed: p.fill(x0, y0, w, hh, int(n) == lit ? c : c.withAlpha(alpha), r); break;
+        case PartState::Landed: p.fill(x0, y0, w, hh, hot(n) ? c : c.withAlpha(alpha), r); break;
         }
         if (roots && w >= 5 && hh >= 8 && z.root >= k.lo && z.root <= k.hi && z.root >= z.low_key && z.root <= z.high_key && state_of(m, z) == PartState::Landed)
-            p.circle(k.centre(z.root), y0 + hh - 3.5f, 1.3f, int(n) == lit ? colour::bg : colour::text.withAlpha(0.7f));
+            p.circle(k.centre(z.root), y0 + hh - 3.5f, 1.3f, hot(n) ? colour::bg : colour::text.withAlpha(0.7f));
     }
     if (ring && lit >= 0 && size_t(lit) < m.shapes.size()) {
         float x0, y0, w, hh;
@@ -231,8 +254,11 @@ void side_meters(Paint& p, const Snapshot& s, const PadSound& pad, float y, floa
 }
 
 // The whole map from y0 to y1: facts, tiles, keys and their Cs, what went wrong; ZONES adds the zone in hand under
-// it. `lit`: the zone outlined (ZONES) or the one a hit plays.
+// it. `lit`: the zone outlined (ZONES) or the one a hit plays; every key held lights its own zone and key too.
 void map_picture(Paint& p, const Snapshot& s, float y1, int lit, bool zones_page) {
+    std::array<int, 16 * notes_per_step> struck_keys {};
+    std::vector<int> struck_zones;
+    unsigned struck = struck_now(s, struck_keys, struck_zones);
     const auto& m = s.sample;
     const auto& pad = s.track().pads[s.track().last_pad % sampler_pads];
     auto c = colour_of(s);
@@ -275,7 +301,7 @@ void map_picture(Paint& p, const Snapshot& s, float y1, int lit, bool zones_page
     float map_y = top + 21, map_h = keys_y - 3 - map_y;
     auto row = instrument_row(m, pad_key, px, pw);
     p.fill(px, map_y - 2, pw, map_h + 4, colour::panel, 3);
-    zone_tiles(p, m, row, map_y, map_h, c, lit, zones_page, true, 0.34f);
+    zone_tiles(p, m, row, map_y, map_h, c, lit, struck_zones, zones_page, true, 0.34f);
     std::array<juce::Colour, 128> lit_keys {};
     std::array<bool, 128> on {};
     if (zones_page && lit >= 0 && size_t(lit) < m.shapes.size()) { // the zone's keys, its root full
@@ -283,6 +309,7 @@ void map_picture(Paint& p, const Snapshot& s, float y1, int lit, bool zones_page
         for (int k = z.low_key; k <= z.high_key; ++k) { lit_keys[size_t(k)] = c.withAlpha(0.55f); on[size_t(k)] = true; }
         lit_keys[z.root] = c; on[z.root] = true;
     } else { lit_keys[size_t(pad_key)] = c; on[size_t(pad_key)] = true; }
+    for (unsigned k = 0; k < struck; ++k) { lit_keys[size_t(struck_keys[k])] = c; on[size_t(struck_keys[k])] = true; }
     keyboard(p, row, keys_y, keys_h, colour::dim.withAlpha(0.55f), lit_keys, on);
     c_labels(p, row, label_y, zones_page ? -1 : pad_key, c);
 }
@@ -294,10 +321,14 @@ float key_strip(Paint& p, const Snapshot& s, int key) {
     auto c = colour_of(s);
     auto row = instrument_row(m, std::clamp(60 + int(s.track().pads[s.track().last_pad % sampler_pads].pitch), 0, 127), px, pw);
     int lit = zone_at(m.shapes, key, 100);
-    zone_tiles(p, m, row, top + 2, 9, c, lit, false, false, 0.25f);
+    std::array<int, 16 * notes_per_step> struck_keys {};
+    std::vector<int> struck_zones;
+    unsigned struck = struck_now(s, struck_keys, struck_zones);
+    zone_tiles(p, m, row, top + 2, 9, c, lit, struck_zones, false, false, 0.25f);
     std::array<juce::Colour, 128> lit_keys {};
     std::array<bool, 128> on {};
     if (key >= 0 && key < 128) { lit_keys[size_t(key)] = c; on[size_t(key)] = true; }
+    for (unsigned k = 0; k < struck; ++k) { lit_keys[size_t(struck_keys[k])] = c; on[size_t(struck_keys[k])] = true; }
     keyboard(p, row, top + 13, 12, colour::dim.withAlpha(0.55f), lit_keys, on);
     return top + 32;
 }
@@ -314,10 +345,14 @@ void tune_picture(Paint& p, const Snapshot& s, float y0) {
     hi = std::max(lo + 24, (hi + 11) / 12 * 12);
     auto row = key_row(lo, std::min(hi, 127), px, pw);
     int lit = zone_at(m.shapes, key, 100);
-    zone_tiles(p, m, row, y0, 10, c, lit, false, false, 0.3f);
+    std::array<int, 16 * notes_per_step> struck_keys {};
+    std::vector<int> struck_zones;
+    unsigned struck = struck_now(s, struck_keys, struck_zones);
+    zone_tiles(p, m, row, y0, 10, c, lit, struck_zones, false, false, 0.3f);
     std::array<juce::Colour, 128> lit_keys {};
     std::array<bool, 128> on {};
     lit_keys[size_t(key)] = c; on[size_t(key)] = true;
+    for (unsigned k = 0; k < struck; ++k) { lit_keys[size_t(struck_keys[k])] = c; on[size_t(struck_keys[k])] = true; }
     const float ky = y0 + 13, kh = bottom - 22 - ky;
     keyboard(p, row, ky, kh, colour::sec.withAlpha(0.85f), lit_keys, on, key != 60 ? 60 : -1, c);
     for (int n = row.lo; n <= row.hi; ++n) // the Cs on their keys

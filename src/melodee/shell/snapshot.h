@@ -91,6 +91,7 @@ struct Snapshot {
     std::string project_path, project_folder;
     bool dirty = false;
     std::array<int16_t, 16> held_keys {};         // Arp: the first key of each pad held
+    std::array<std::array<int16_t, notes_per_step>, 16> held_pad_keys {}; // the multisample map: every note of each pad held, packed as pad_keys
     uint32_t now = 0;                        // ms, for transient highlights
     // The Looper (docs/LOOPER.md): each loop as the engine shows it, its waveform and its track's meter; the
     // engine on and its clock (ticks), for bar.beat.
