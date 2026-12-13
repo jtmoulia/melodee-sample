@@ -527,7 +527,7 @@ void wave_picture(Paint& p, const Snapshot& s, const StagePage& page) {
     auto modes = [&] {
         float gx = px, gy = bottom - 14;
         auto glyph = [&](Icon i, bool on) { icon(p, i, gx, gy, 12, on ? c : colour::dim, 1.6f); gx += 18; };
-        glyph(pad.play == PadPlay::Gate ? Icon::Fader : Icon::OneShot, true);
+        glyph((pad.play_force >= 0 ? pad.play_force > 0 : pad.play == PadPlay::Gate) ? Icon::Fader : Icon::OneShot, true);
         glyph(Icon::Loop, pad.loop);
         if (pad.loop && pad.loop_lock) glyph(Icon::Lock, true);
         glyph(Icon::Reverse, pad.reverse);
