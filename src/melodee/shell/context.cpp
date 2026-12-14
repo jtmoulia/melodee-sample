@@ -2099,7 +2099,10 @@ void Context::send_trims(unsigned t, unsigned kit) {
     clear.position = UINT32_MAX;
     send(clear);
     for (const auto& z : project.tracks[t].zone_trims)
-        if (z.used() && z.pad == kit) send(zone_trim_command(t, z));
+        if (z.used() && z.pad == kit) {
+            send(zone_trim_command(t, z));
+            if (z.play >= 0) send(zone_play_command(t, z.pad, z.zone, z.slot, z.play));
+        }
 }
 
 void Context::delete_pad(unsigned kit) {

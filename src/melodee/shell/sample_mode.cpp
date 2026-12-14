@@ -295,7 +295,13 @@ void Context::toggle_loop() {
 }
 
 void Context::toggle_note_on() {
-    if (track().engine == EngineKind::Keygroup) { toggle_keygroup_play(); return; }
+    if (track().engine == EngineKind::Keygroup) {
+        unsigned zone = 0, slot = 0;
+        bool file_shot = false;
+        if (zone_in_hand(zone, slot, file_shot)) { toggle_zone_play(zone, slot, file_shot); return; }
+        toggle_keygroup_play();
+        return;
+    }
     auto* pad = kit_pad(*this);
     if (!pad) return;
     pad->play = pad->play == PadPlay::Gate ? PadPlay::OneShot : PadPlay::Gate;
@@ -303,6 +309,47 @@ void Context::toggle_note_on() {
     dirty = true;
     if (pad->play == PadPlay::Gate) notice(ui::Icon::Note, "Note On", "Note On");
     else notice(ui::Icon::OneShot, "One shot", "One shot");
+}
+
+// The ZONES page's zone in hand, with its sample slot and the file's one shot: ZONES (Trim on a keygroup's
+// instrument), the zone picked, the instrument landed and read. Elsewhere the track's ring has the button.
+bool Context::zone_in_hand(unsigned& zone, unsigned& slot, bool& file_shot) {
+    if (ui.page != PageId::Stage) return false;
+    const auto& t = track();
+    if (stage_page_now(ui, t, stage_skip(project, ui, t)).kind != StageKind::Trim) return false;
+    const auto& pad = t.pads[t.last_pad % sampler_pads];
+    if (!pad.used()) return false;
+    slot = pad.sample % sample_slots;
+    if (!project.samples[slot].instrument() || !library) return false;
+    const auto shapes = library->slot(slot).shapes;
+    if (ui.zone >= shapes.size()) return false;
+    zone = ui.zone; file_shot = shapes[zone].one_shot;
+    return true;
+}
+
+// Shift + Chop on a keygroup's zone in hand: just that zone Note On or One shot, whatever its file said
+// (issue 162). Binary: back to the file's own takes its flip away. One undo step.
+void Context::toggle_zone_play(unsigned zone, unsigned slot, bool file_shot) {
+    auto& t = track();
+    const unsigned kit = t.last_pad % sampler_pads;
+    t.drop_stale_trims();
+    const ZoneTrim* now = find_trim(t.zone_trims, kit, zone, slot);
+    const int cur = now && now->play >= 0 ? int(now->play) : int(!file_shot);
+    const int next = cur ? 0 : 1;
+    // Landing on the file's own takes the flip away; the trim stays while it still trims tune or level.
+    const int sent = (next == 0) == file_shot ? -1 : next;
+    Edit edit;
+    edit.track = ui.track; edit.pad = int16_t(kit);
+    edit.pad_before = pad_state(t, kit);
+    if (!set_trim_play(t.zone_trims, kit, zone, slot, sent)) { notice(ui::Icon::Keyboard, "Zone flips full"); return; }
+    edit.pad_after = pad_state(t, kit);
+    const bool gated = sent >= 0 ? sent > 0 : !file_shot;
+    edit.what = gated ? "Zone Note On" : "Zone One shot";
+    send(zone_play_command(ui.track, kit, zone, slot, sent));
+    dirty = true;
+    edits.push(std::move(edit));
+    if (gated) notice(ui::Icon::Note, "ZONE: NOTE ON", "ZONE: NOTE ON");
+    else notice(ui::Icon::OneShot, "ZONE: ONE SHOT", "ZONE: ONE SHOT");
 }
 
 // Shift + Chop on a keygroup: the whole keygroup round its three play modes (issue 162): per sample (each

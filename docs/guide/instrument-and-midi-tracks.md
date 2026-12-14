@@ -102,6 +102,8 @@ An instrument's file sets whether each zone plays Note On (gated: the sound
 stops on release) or One Shot (plays out whole). **SHIFT** + **CHOP**
 (**NOTE ON**, as printed) walks the whole keygroup round Per sample (each
 zone as its file wrote it), Note On and One Shot, one undo step each.
+On **ZONES** with a zone in hand the same button flips just that zone,
+between its file's way and the other, and says which.
 
 The fader starts on the sound's volume and can take pitch bend. A MIDI
 keyboard's pitch wheel and sustain pedal play it too.
