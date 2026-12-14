@@ -252,9 +252,16 @@ void map_picture(Paint& p, const Snapshot& s, float y1, int lit, bool zones_page
         juce::String file = juce::String(s.zone_file).replaceCharacter('\\', '/').fromLastOccurrenceOf("/", false, false);
         if (file.containsChar('.')) file = file.upToLastOccurrenceOf(".", false, false);
         juce::String name = s.zone_file.empty() ? "Zone " + juce::String(lit + 1) : file;
-        auto ns = p.fit(name, plain(colour::text, type::body, Weight::Medium), std::max(40.0f, pw - rw - 6), type::floor);
-        float nw = std::min(p.width(name, ns), pw - rw - 6);
+        auto ns = p.fit(name, plain(colour::text, type::body, Weight::Medium), std::max(40.0f, pw - rw - 22), type::floor);
+        float nw = std::min(p.width(name, ns), pw - rw - 22);
         p.text(name, px, y, nw + 1, 14, ns);
+        // How it plays, as the sample view's modes row shows it: the track's override, else the zone's own flip,
+        // else the file's (issue 162). The lid is visible before the edit.
+        const unsigned kit = s.track().last_pad % sampler_pads;
+        int flip = -1;
+        if (const auto* found = find_trim(s.track().zone_trims, kit, unsigned(lit), pad.sample % sample_slots)) flip = found->play;
+        const bool gated = pad.play_force >= 0 ? pad.play_force > 0 : flip >= 0 ? flip > 0 : !z.one_shot;
+        icon(p, gated ? Icon::Fader : Icon::OneShot, px + nw + 4, y + 1, 12, c, 1.4f);
         float rx = px + pw - rw + 9;
         for (const auto& part : parts) {
             if (part.glyph != Icon::None) { icon(p, part.glyph, rx, y + 1, 12, colour::mid, 1.4f); rx += 14; }
