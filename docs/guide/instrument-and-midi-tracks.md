@@ -92,6 +92,9 @@ fader sets the preview level. Melodee keeps both when you restart.
 
 ![ZONES on a keygroup track](../images/screens/keygroupzones.png)
 
+On **ZONES** and **PLAY**, the keys and tiles of the notes heard now light
+as they play, as well as the selected one.
+
 **TUNE** moves every note. **AMP ENV** and **FILT ENV** have a kit pad's
 **SHIFT** row: **SHIFT** + **K1** sustain, **SHIFT** + **K2** decay from the
 start or the end, **SHIFT** + **K3** the release (the decay in Note On
