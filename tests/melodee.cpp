@@ -8463,6 +8463,29 @@ void head_lines() {
     CHECK(!preview_place(std::array<PlayHead, HeadTrail::size> {}, 128, 64, 44100).shown);
 }
 
+// The instrument map (shell/playheads.h): the notes heard now — every sounding voice's sample's keys; a kit's its
+// instrument pad's voices only, a keygroup's all of them.
+void sounding_map_notes() {
+    SlotTable<SampleRef> samples;
+    for (int k : {60, 64, 67}) samples.edit(7).keys[size_t(k / 64)] |= uint64_t(1) << unsigned(k % 64);
+    samples.edit(9).keys[1] |= uint64_t(1) << 8; // key 72
+    auto head = [](int pad, unsigned slot, float level) {
+        PlayHead h;
+        h.pad = int16_t(pad); h.slot = uint16_t(slot); h.level = level; h.wake = 1;
+        return h;
+    };
+    std::array<PlayHead, HeadTrail::size> heads {};
+    heads[0] = head(8, 7, 1);                          // the instrument pad's voice: its sample's keys
+    heads[1] = head(9, 9, 1);                          // another pad's voice: a keygroup's only
+    heads[2] = head(8, 7, 0);                          // gone silent: nothing, its wake still fading
+    heads[3] = head(8, 7, 1); heads[3].cut = true;     // cut: nothing
+    heads[4] = head(8, sample_slots + 8, 1);           // past the last slot: nothing
+    auto kit = sounding_notes(heads, samples, false, 8);
+    CHECK(kit[60] && kit[64] && kit[67] && !kit[72] && !kit[0] && !kit[61]);
+    CHECK(sounding_notes(heads, samples, true, 0)[72]); // a keygroup hears every voice
+    CHECK(!sounding_notes(std::array<PlayHead, HeadTrail::size> {}, samples, true, 0)[60]);
+}
+
 // Mocks 2 and 3 (shell/playheads.h): a cut voice's head fades over its 60 ms choke and goes on moving, one run out
 // at its end is no cut; a loop going round as heard leaves a ghost for 0.2 s; Stage takes the four newest voices of a
 // pad, counting only those heard.
@@ -15265,6 +15288,7 @@ int main() {
     chop_heads();
     cloud_grains();
     head_lines();
+    sounding_map_notes();
     place_bar();
     song_buttons();
     keygroup_tracks();

@@ -3,6 +3,7 @@
 #pragma once
 #include "melodee/engine/voice_tap.h"
 #include "melodee/model/sampler.h"
+#include "melodee/model/slot_table.h"
 #include "melodee/shell/chop.h"
 #include <algorithm>
 #include <array>
@@ -309,6 +310,21 @@ inline std::array<PadLine, 16> bank_lines(const std::array<PlayHead, HeadTrail::
         out[n] = {head_through(h), std::clamp(h.level, 0.0f, 1.0f)};
     }
     return out;
+}
+
+// The instrument map (pages/instrument_map.cpp): the notes heard now — every sounding voice's sample's keys
+// (model/sampler.h: the keys its zones sound on). A kit's: its instrument pad's voices only; a keygroup's: all of
+// them, its one sound's.
+inline std::array<bool, 128> sounding_notes(const std::array<PlayHead, HeadTrail::size>& heads, const SlotTable<SampleRef>& samples, bool keygroup, int last_pad) {
+    std::array<bool, 128> on {};
+    for (const auto& h : heads) {
+        if (!h.sounding()) continue;
+        if (!keygroup && h.pad != last_pad) continue;
+        const auto& ref = samples[size_t(h.slot)]; // past the last slot reads empty (model/slot_table.h)
+        for (int k = 0; k < 128; ++k)
+            if ((ref.keys[size_t(k / 64)] >> unsigned(k % 64)) & 1) on[size_t(k)] = true;
+    }
+    return on;
 }
 
 // The Samples list (mock 7): the file previewing under the cursor, played on

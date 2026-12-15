@@ -323,9 +323,10 @@ released, which fades out.
 
 On an instrument pad, Stage's **TRIM** page shows **ZONES**: the
 instrument's key and velocity zones over a keyboard. The key you play
-selects the zone. **K1** selects a zone, **K2** tunes it and **K3** sets its
-level, for this pad only. If the instrument asks for something Melodee does
-not play, it is named on this page.
+selects the zone. A zone that sounds now lights in full. **K1** selects a
+zone, **K2** tunes it and **K3** sets its level, for this pad only. If the
+instrument asks for something Melodee does not play, it is named on this
+page.
 
 An instrument has its velocity layers in its zones, so an instrument pad has
 no **LAYERS** page: **B1** steps through **ZONES**, **TUNE** and **AMP ENV**.

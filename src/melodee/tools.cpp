@@ -2325,6 +2325,12 @@ const Preview previews[] {
          s.project.tracks[3].set_name("ORGAN-VELVET COMBO");
          s.sample.path = path; s.sample.name = ref.name;
      }},
+    {"kgsounding", [](Shell&, Snapshot& s) { // ZONES on a keygroup with a voice sounding another zone: C4's zone in hand, C5's tile lit
+         keygroup_scene(s, StageKind::Trim);
+         auto& ref = s.project.samples.edit(s.project.tracks[3].pads[0].sample % sample_slots);
+         for (int k = 70; k <= 73; ++k) ref.keys[size_t(k / 64)] |= uint64_t(1) << unsigned(k % 64);
+         s.heads[0].pad = 0; s.heads[0].slot = uint16_t(s.project.tracks[3].pads[0].sample % sample_slots); s.heads[0].level = 1;
+     }},
     {"kgtrim", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Trim, true); }},
     {"kgtune", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::Tune); }},
     {"kgampenv", [](Shell&, Snapshot& s) { keygroup_scene(s, StageKind::AmpEnv); }},
