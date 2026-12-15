@@ -598,8 +598,10 @@ bool MoveLayer::key_job(Job job, const Use& u, const Where& w, uint32_t now) {
             step_move(c, way * int(bar_steps) * (job == J::Bar16 ? 16 : 1));
             const auto& p = c.pattern();
             const unsigned page = edit_caret(c.ui, p) / bar_steps, pages = (p.steps() + bar_steps - 1) / bar_steps;
-            if (page != before)
-                c.notice(way < 0 ? ui::Icon::ChevronLeft : ui::Icon::ChevronRight, "Page " + std::to_string(page + 1) + "/" + std::to_string(pages));
+            if (page != before) {
+                const auto glyph = way < 0 ? ui::Icon::ChevronLeft : ui::Icon::ChevronRight;
+                c.notice(glyph, "Page " + std::to_string(page + 1) + "/" + std::to_string(pages));
+            }
         });
         return true;
     }
