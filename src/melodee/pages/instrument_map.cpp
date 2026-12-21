@@ -258,23 +258,24 @@ void map_picture(Paint& p, const Snapshot& s, float y1, int lit, bool zones_page
         juce::String file = juce::String(s.zone_file).replaceCharacter('\\', '/').fromLastOccurrenceOf("/", false, false);
         if (file.containsChar('.')) file = file.upToLastOccurrenceOf(".", false, false);
         juce::String name = s.zone_file.empty() ? "Zone " + juce::String(lit + 1) : file;
-        auto ns = p.fit(name, plain(colour::text, type::body, Weight::Medium), std::max(40.0f, pw - rw - 22), type::floor);
-        float nw = std::min(p.width(name, ns), pw - rw - 22);
+        auto ns = p.fit(name, plain(colour::text, type::body, Weight::Medium), std::max(40.0f, pw - rw - 26), type::floor);
+        float nw = std::min(p.width(name, ns), pw - rw - 26);
         p.text(name, px, y, nw + 1, 14, ns);
         // How it plays, as the sample view's modes row shows it: the track's override, else the zone's own flip,
-        // else the file's (issue 162). The lid is visible before the edit.
+        // else the file's (issue 162). At the row's right end, where the PLAY picture carries the track's, the
+        // parts making room.
         const unsigned kit = s.track().last_pad % sampler_pads;
         int flip = -1;
         if (const auto* found = find_trim(s.track().zone_trims, kit, unsigned(lit), pad.sample % sample_slots)) flip = found->play;
         const bool gated = pad.play_force >= 0 ? pad.play_force > 0 : flip >= 0 ? flip > 0 : !z.one_shot;
-        icon(p, gated ? Icon::Fader : Icon::OneShot, px + nw + 4, y + 1, 12, c, 1.4f);
-        float rx = px + pw - rw + 9;
+        float rx = px + pw - rw + 9 - 18;
         for (const auto& part : parts) {
             if (part.glyph != Icon::None) { icon(p, part.glyph, rx, y + 1, 12, colour::mid, 1.4f); rx += 14; }
             float w = p.width(part.text, rs);
             if (w > 0) p.text(part.text, rx, y + 1, w + 1, 13, rs);
             rx += w + 9;
         }
+        icon(p, gated ? Icon::Fader : Icon::OneShot, px + pw - 16, y + 1, 12, pad.play_force >= 0 ? colour::mid : c, 1.4f);
     }
     unsigned rows = problems(p, m, 0, 2, false);
     rows = std::min(rows, 2u);
