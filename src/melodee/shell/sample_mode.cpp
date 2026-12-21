@@ -301,6 +301,7 @@ void Context::toggle_loop() {
 }
 
 void Context::toggle_note_on() {
+    if (track().engine == EngineKind::Keygroup) { toggle_keygroup_play(); return; }
     auto* pad = kit_pad(*this);
     if (!pad) return;
     pad->play = pad->play == PadPlay::Gate ? PadPlay::OneShot : PadPlay::Gate;
@@ -308,6 +309,32 @@ void Context::toggle_note_on() {
     dirty = true;
     if (pad->play == PadPlay::Gate) notice(ui::Icon::Note, "Note On", "Note On");
     else notice(ui::Icon::OneShot, "One shot", "One shot");
+}
+
+// Shift + Chop on a keygroup: the whole keygroup round its three play modes (issue 162): per sample (each
+// zone as its file wrote it), note on, one shot; the fourth press is back where it started. One undo step.
+void Context::toggle_keygroup_play() {
+    auto& t = track();
+    const unsigned kit = t.last_pad % sampler_pads;
+    auto& pad = t.pads[kit];
+    if (!pad.used()) { notice(ui::Icon::Ban, "No sample"); return; }
+    static const int ring[3] = {-1, 1, 0};
+    int at = 0;
+    for (int n = 0; n < 3; ++n) if (pad.play_force == ring[n]) at = n;
+    Edit edit;
+    edit.track = ui.track; edit.pad = int16_t(kit);
+    edit.pad_before = pad_state(t, kit);
+    pad.play_force = int8_t(ring[(at + 1) % 3]);
+    edit.pad_after = pad_state(t, kit);
+    if (pad.play_force > 0) edit.what = "Note On";
+    else if (pad.play_force == 0) edit.what = "One shot";
+    else edit.what = "Per sample";
+    send_pad(ui.track, t.last_pad);
+    dirty = true;
+    edits.push(std::move(edit));
+    if (pad.play_force > 0) notice(ui::Icon::Note, "KEYGROUP: NOTE ON", "KEYGROUP: NOTE ON");
+    else if (pad.play_force == 0) notice(ui::Icon::OneShot, "KEYGROUP: ONE SHOT", "KEYGROUP: ONE SHOT");
+    else notice(ui::Icon::Keyboard, "KEYGROUP: PER SAMPLE", "KEYGROUP: PER SAMPLE");
 }
 
 void Context::toggle_loop_lock() {
