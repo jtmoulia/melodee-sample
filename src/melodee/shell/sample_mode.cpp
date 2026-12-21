@@ -334,7 +334,8 @@ bool Context::zone_in_hand(unsigned& zone, unsigned& slot, bool& file_shot) {
 }
 
 // Shift + Chop on a keygroup's zone in hand: just that zone Note On or One shot, whatever its file said
-// (issue 162). Binary: back to the file's own takes its flip away. One undo step.
+// (issue 162). Binary: back to the file's own takes its flip away. A track override in force would swallow the
+// flip unheard, so the flip lifts it: the override goes back to per sample in the same undo step.
 void Context::toggle_zone_play(unsigned zone, unsigned slot, bool file_shot) {
     auto& t = track();
     const unsigned kit = t.last_pad % sampler_pads;
@@ -348,6 +349,7 @@ void Context::toggle_zone_play(unsigned zone, unsigned slot, bool file_shot) {
     edit.track = ui.track; edit.pad = int16_t(kit);
     edit.pad_before = pad_state(t, kit);
     if (!set_trim_play(t.zone_trims, kit, zone, slot, sent)) { notice(ui::Icon::Keyboard, "Zone flips full"); return; }
+    if (t.pads[kit].play_force >= 0) t.pads[kit].play_force = -1; // the flip, not the override, is heard
     edit.pad_after = pad_state(t, kit);
     const bool gated = sent >= 0 ? sent > 0 : !file_shot;
     edit.what = gated ? "Zone Note On" : "Zone One shot";
