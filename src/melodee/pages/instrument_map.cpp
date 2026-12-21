@@ -150,9 +150,10 @@ float fact(Paint& p, float x, float y, const juce::String& number, const juce::S
 
 // What the instrument is: its format, zones, files (or how many are read), layers and round robin. On ZONES
 // (`zone_card`) K1's ZONE card counts the zones: no count here, and no file count that only says it again.
-// On PLAY the keygroup's ring state rides right-aligned and persistent (issue 162): forced Note On or One Shot,
-// else per sample (the Keyboard, as its notice).
-void facts_row(Paint& p, const LoadedSample& m, float y, bool zone_card, const PadSound& pad, juce::Colour c, bool keygroup) {
+// The play-mode glyph rides right-aligned and persistent (issue 162): on PLAY the keygroup's ring state
+// (forced Note On or One Shot, else per sample — the Keyboard, as its notice); on ZONES the zone in hand's
+// effective mode (the track's override, else the zone's own flip, else the file's), grey under the override.
+void facts_row(Paint& p, const Snapshot& s, const LoadedSample& m, float y, bool zone_card, const PadSound& pad, juce::Colour c, bool keygroup, int lit) {
     float x = px;
     if (draw_cover(p, m.path, x, y - 2, 18, 18, 2)) x += 24; // its expansion's cover (mock 5B), once it is in
     auto tag = format_tag(m.path);
@@ -182,6 +183,14 @@ void facts_row(Paint& p, const LoadedSample& m, float y, bool zone_card, const P
     // on keygroup tracks only, so the glyph does too.
     if (!zone_card && keygroup) icon(p, pad.play_force > 0 ? Icon::Fader : pad.play_force == 0 ? Icon::OneShot : Icon::Keyboard,
                                       px + pw - 16, y + 1, 12, c, 1.4f);
+    else if (zone_card && keygroup && lit >= 0 && size_t(lit) < m.shapes.size()) {
+        const auto& z = m.shapes[size_t(lit)];
+        const unsigned kit = s.track().last_pad % sampler_pads;
+        int flip = -1;
+        if (const auto* found = find_trim(s.track().zone_trims, kit, unsigned(lit), pad.sample % sample_slots)) flip = found->play;
+        const bool gated = pad.play_force >= 0 ? pad.play_force > 0 : flip >= 0 ? flip > 0 : !z.one_shot;
+        icon(p, gated ? Icon::Fader : Icon::OneShot, px + pw - 16, y + 1, 12, pad.play_force >= 0 ? colour::mid : c, 1.4f);
+    }
 }
 
 // What went wrong, amber, in up to `rows` rows from y: the silent files and why, the zones left out, and what it asked
@@ -236,7 +245,7 @@ void map_picture(Paint& p, const Snapshot& s, float y1, int lit, bool zones_page
     const auto& pad = s.track().pads[s.track().last_pad % sampler_pads];
     auto c = colour_of(s);
     const int pad_key = std::clamp(60 + int(pad.pitch), 0, 127);
-    facts_row(p, m, top + 3, zones_page, pad, c, s.track().engine == EngineKind::Keygroup);
+    facts_row(p, s, m, top + 3, zones_page, pad, c, s.track().engine == EngineKind::Keygroup, lit);
     float y = y1;
     if (zones_page && lit >= 0 && size_t(lit) < m.shapes.size()) { // the zone in hand: its file, keys, root, velocities
         const auto& z = m.shapes[size_t(lit)];
@@ -258,24 +267,16 @@ void map_picture(Paint& p, const Snapshot& s, float y1, int lit, bool zones_page
         juce::String file = juce::String(s.zone_file).replaceCharacter('\\', '/').fromLastOccurrenceOf("/", false, false);
         if (file.containsChar('.')) file = file.upToLastOccurrenceOf(".", false, false);
         juce::String name = s.zone_file.empty() ? "Zone " + juce::String(lit + 1) : file;
-        auto ns = p.fit(name, plain(colour::text, type::body, Weight::Medium), std::max(40.0f, pw - rw - 26), type::floor);
-        float nw = std::min(p.width(name, ns), pw - rw - 26);
+        auto ns = p.fit(name, plain(colour::text, type::body, Weight::Medium), std::max(40.0f, pw - rw - 6), type::floor);
+        float nw = std::min(p.width(name, ns), pw - rw - 6);
         p.text(name, px, y, nw + 1, 14, ns);
-        // How it plays, as the sample view's modes row shows it: the track's override, else the zone's own flip,
-        // else the file's (issue 162). At the row's right end, where the PLAY picture carries the track's, the
-        // parts making room.
-        const unsigned kit = s.track().last_pad % sampler_pads;
-        int flip = -1;
-        if (const auto* found = find_trim(s.track().zone_trims, kit, unsigned(lit), pad.sample % sample_slots)) flip = found->play;
-        const bool gated = pad.play_force >= 0 ? pad.play_force > 0 : flip >= 0 ? flip > 0 : !z.one_shot;
-        float rx = px + pw - rw + 9 - 18;
+        float rx = px + pw - rw + 9;
         for (const auto& part : parts) {
             if (part.glyph != Icon::None) { icon(p, part.glyph, rx, y + 1, 12, colour::mid, 1.4f); rx += 14; }
             float w = p.width(part.text, rs);
             if (w > 0) p.text(part.text, rx, y + 1, w + 1, 13, rs);
             rx += w + 9;
         }
-        icon(p, gated ? Icon::Fader : Icon::OneShot, px + pw - 16, y + 1, 12, pad.play_force >= 0 ? colour::mid : c, 1.4f);
     }
     unsigned rows = problems(p, m, 0, 2, false);
     rows = std::min(rows, 2u);
