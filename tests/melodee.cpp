@@ -15664,7 +15664,9 @@ void free_length() {
         CHECK(card.kind == Binding::Kind::PatternLength && card.min == -1 && card.value == -1 && free_shown(empty, 0) == 0);
         ui.column_ticks = 2 * bar;
         card = length_card(*project, ui, empty);
-        CHECK(card.min == 0 && pattern_lengths[card.value] == 2 && free_shown(empty, ui.column_ticks) == 2 * bar);
+        // Free is offered on any empty pattern now, beside other tracks' notes too (issue 204); it still shows the
+        // sequence's length, and a take picked by hand grows on its own (Pattern::free_alone).
+        CHECK(card.min == -1 && pattern_lengths[card.value] == 2 && free_shown(empty, ui.column_ticks) == 2 * bar);
         Pattern fixed;
         fixed.free = false; fixed.length = 4 * bar;
         ui.column_ticks = 0;
