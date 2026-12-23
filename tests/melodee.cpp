@@ -8765,6 +8765,21 @@ void instrument_zones_r3() {
         // a pad's undo state carries its trims; set onto another pad they go with it
         PadState state = pad_state(*track, 4);
         CHECK(state.trims.size() == 1 && same_trims(state, pad_state(*track, 4)) && !same_trims(state, pad_state(*track, 5)));
+        // Issue 162: a zone's play is part of what a pad's state is, so a play-only flip is a change the freeze guard
+        // sees (same_trims, a frozen track's prints hold it) and an undo step restores.
+        {
+            auto flipped = std::make_unique<Track>();
+            flipped->pads[4].sample = 7;
+            set_trim(flipped->zone_trims, 4, 0, 7, 10, 0);
+            CHECK(same_trims(pad_state(*flipped, 4), state));
+            CHECK(set_trim_play(flipped->zone_trims, 4, 0, 7, 1));
+            CHECK(!same_trims(pad_state(*flipped, 4), state)); // the flip alone: seen
+            PadState shot = pad_state(*flipped, 4);
+            set_pad_state(*flipped, 4, state);
+            CHECK(find_trim(flipped->zone_trims, 4, 0, 7)->play == -1); // back to the file's, the flip undone
+            set_pad_state(*flipped, 4, shot);
+            CHECK(find_trim(flipped->zone_trims, 4, 0, 7)->play == 1);
+        }
         set_pad_state(*track, 9, state);
         CHECK(find_trim(track->zone_trims, 9, 0, 7) && find_trim(track->zone_trims, 4, 0, 7));
         set_pad_state(*track, 4, PadState {});

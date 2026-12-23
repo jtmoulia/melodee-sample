@@ -328,8 +328,11 @@ bool Context::zone_in_hand(unsigned& zone, unsigned& slot, bool& file_shot) {
     slot = pad.sample % sample_slots;
     if (!project.samples[slot].instrument() || !library) return false;
     const auto shapes = library->slot(slot).shapes;
-    if (ui.zone >= shapes.size()) return false;
-    zone = ui.zone; file_shot = shapes[zone].one_shot;
+    if (shapes.empty()) return false;
+    // The zone the picture and K1 show: ui.zone is kept raw across a track move and may point past this
+    // keygroup's zones (pages/instrument_map.cpp, shell/bindings.cpp clamp it the same way).
+    zone = std::min<unsigned>(ui.zone, unsigned(shapes.size()) - 1);
+    file_shot = shapes[zone].one_shot;
     return true;
 }
 
